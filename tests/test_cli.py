@@ -6,12 +6,44 @@ from pathlib import Path
 import pymupdf as fitz
 import pytest
 
-from doc2md_toolkit.cli import convert_one
+from doc2md_toolkit.cli import convert_one, main
 from doc2md_toolkit.engines import markitdown_engine
 
 
 def args() -> Namespace:
     return Namespace(engine="auto", vertical_text=False, format="md")
+
+
+def test_existing_notes_are_preserved(tmp_path: Path) -> None:
+    src = tmp_path / "教材.pdf"
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), "New lesson")
+    doc.save(src)
+    notes = tmp_path / "教學筆記.txt"
+    notes.write_bytes(b"original")
+    assert main([str(src), "-o", str(notes)]) == 1
+    with pytest.raises(FileExistsError):
+        convert_one(src, notes, args())
+    assert notes.read_bytes() == b"original"
+
+
+def test_batch_conflict_stops_before_any_write(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in ("A.pdf", "習作.docx", "習作.pdf"):
+        (tmp_path / name).touch()
+    out = tmp_path / "out"
+    assert main([str(tmp_path), "-o", str(out)]) == 1
+    assert "同一檔案" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_new_directory_with_trailing_separator(tmp_path: Path) -> None:
+    src = tmp_path / "教材.pdf"
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), "Lesson")
+    doc.save(src)
+    out = tmp_path / "out"
+    assert main([str(src), "-o", str(out) + "/"]) == 0
+    assert "Lesson" in (out / "教材.md").read_text(encoding="utf-8")
 
 
 def test_named_teaching_pdf_uses_pdf2txt(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

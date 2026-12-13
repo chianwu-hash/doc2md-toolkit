@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from . import __version__
 from .detect import choose_engine, iter_inputs
 from .engines import markitdown_engine, pdf2txt_engine
 
@@ -19,7 +20,9 @@ def output_path_for(src: Path, output: Path | None, *, input_is_dir: bool, outpu
 
 def write_text(dest: Path, text: str) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(text.rstrip() + "\n", encoding="utf-8")
+    # Also protect outputs created by another process after the batch preflight.
+    with dest.open("x", encoding="utf-8") as stream:
+        stream.write(text.rstrip() + "\n")
 
 
 def convert_one(src: Path, dest: Path, args: argparse.Namespace) -> None:
@@ -65,6 +68,7 @@ def convert_one(src: Path, dest: Path, args: argparse.Namespace) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="將文件轉成 Markdown 或文字檔。")
+    parser.add_argument("--version", action="version", version=f"doc2md {__version__}")
     parser.add_argument("input", help="輸入檔案或資料夾")
     parser.add_argument("-o", "--output", help="輸出檔案或資料夾", default=None)
     parser.add_argument("--engine", choices=["auto", "markitdown", "pdf2txt"], default="auto")
@@ -80,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
 
     src = Path(args.input)
     output = Path(args.output) if args.output else None
+    directory_hint = bool(args.output and args.output.endswith(("/", "\\")))
 
     if not src.exists():
         parser.error(f"找不到輸入路徑：{src}")
@@ -93,13 +98,21 @@ def main(argv: list[str] | None = None) -> int:
     if not files:
         parser.error(f"找不到可轉換的檔案：{src}")
 
+    plan: dict[Path, Path] = {}
     try:
         for file_path in files:
             if input_is_dir and args.recursive and output:
                 relative = file_path.relative_to(src).with_suffix(".txt" if args.format == "txt" else ".md")
                 dest = output / relative
             else:
-                dest = output_path_for(file_path, output, input_is_dir=input_is_dir, output_format=args.format)
+                dest = output_path_for(file_path, output, input_is_dir=input_is_dir or directory_hint, output_format=args.format)
+            if dest in plan:
+                raise RuntimeError(f"{plan[dest]} 和 {file_path} 會寫到同一檔案 {dest}。請分別用 -o 指定不同檔名。")
+            if dest.exists() or dest.is_symlink():
+                raise RuntimeError(f"已保留既有檔案 {dest}。請用 -o 指定新的輸出檔名或空資料夾。")
+            plan[dest] = file_path
+
+        for dest, file_path in plan.items():
             convert_one(file_path, dest, args)
     except Exception as exc:
         print(f"[錯誤] {exc}", file=sys.stderr)

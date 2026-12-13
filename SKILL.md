@@ -9,6 +9,8 @@ Use this skill when a task needs source documents converted into Markdown or tex
 
 ## Core Workflow
 
+For a one-off lesson, first check whether the assistant can already read and verify the source locally. No conversion or installation is needed for an oral topic, readable text, or a document whose contents can be verified directly. Use the CLI for reusable exports, batch work or broken vertical text. Check the installed version with `doc2md --version`. Choose unused output names. Version 0.3.0 rejects existing outputs and batch name conflicts. Never delete an existing file to make a retry pass.
+
 1. Identify the source file or folder and desired output folder.
 2. Check whether the document contains student, parent, confidential, or unpublished information before using any external service. The default CLI stays local.
 3. Install the toolkit if `doc2md` is unavailable.
@@ -109,23 +111,15 @@ When running on Windows with Chinese/CJK content:
 
 ## AI Teaching Workbench Pattern
 
-For teacher workshops, convert teacher materials into a workbench folder such as:
+For the three-session course, reuse the open folder. Do not create a second copy inside it:
 
 ```text
-AI教學工作台-我的成果/
-├─ source-docs/
-├─ converted-md/
-└─ teaching-package/
+我的教學網頁/
+├─ 教學筆記.txt
+├─ 教材/
+└─ site/
+   ├─ index.html
+   └─ assets/
 ```
 
-Then use the converted files to create:
-
-```text
-teaching-package/
-├─ 01-課程流程.md
-├─ 02-課堂提問與活動.md
-├─ 03-學生任務單.md
-└─ 04-課後調整筆記.md
-```
-
-Keep conversion separate from generated teaching artifacts so the teacher can inspect the source text and revise outputs later.
+Keep originals and converted files in 教材. Append teaching notes to 教學筆記.txt. Only approved web files and images belong in site.

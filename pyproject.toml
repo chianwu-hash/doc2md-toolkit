@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "doc2md-toolkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Unified CLI for converting teaching PDFs and documents to Markdown or text with pdf2txt and MarkItDown."
 readme = "README.md"
 requires-python = ">=3.10"
